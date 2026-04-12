@@ -1,0 +1,17 @@
+.venv
+venv
+.env
+env
+
+target/
+dbt_packages/
+logs/
+.ssh/
+profiles.yml
+
+.DS_Store
+
+.user.yml
+
+.ruff_cache
+__pycache__

@@ -1,0 +1,112 @@
+version: 2
+
+sources:
+  - name: financial_raw
+    database: YUKTHA
+    schema: FINANCIAL_RAW
+    tables:
+      - name: cards_data
+        description: Raw credit and debit card records
+        columns:
+          - name: id
+            description: Unique card identifier
+          - name: client_id
+            description: Foreign key to users_data
+          - name: card_brand
+            description: Card brand (Visa, Mastercard, etc.)
+          - name: card_type
+            description: Card type (Debit, Credit)
+          - name: card_number
+            description: Masked card number
+          - name: expires
+            description: Card expiry date (MM/YYYY)
+          - name: cvv
+            description: Card CVV
+          - name: has_chip
+            description: Whether card has chip (YES/NO)
+          - name: num_cards_issued
+            description: Number of cards issued to client
+          - name: credit_limit
+            description: Credit limit (raw string with $)
+          - name: acct_open_date
+            description: Account open date (MM/YYYY)
+          - name: year_pin_last_changed
+            description: Year PIN was last changed
+          - name: card_on_dark_web
+            description: Whether card appears on dark web (Yes/No)
+
+      - name: users_data
+        description: Raw customer demographic and account information
+        columns:
+          - name: id
+            description: Unique user/client identifier
+          - name: current_age
+            description: Current age of user
+          - name: retirement_age
+            description: Expected retirement age
+          - name: birth_year
+            description: Year of birth
+          - name: birth_month
+            description: Month of birth
+          - name: gender
+            description: Gender of user
+          - name: address
+            description: Street address
+          - name: latitude
+            description: Geographic latitude
+          - name: longitude
+            description: Geographic longitude
+          - name: per_capita_income
+            description: Per capita income (raw string with $)
+          - name: yearly_income
+            description: Yearly income (raw string with $)
+          - name: total_debt
+            description: Total debt (raw string with $)
+          - name: credit_score
+            description: Credit score
+          - name: num_credit_cards
+            description: Number of credit cards held
+
+      - name: transactions_data
+        description: Raw financial transaction records
+        columns:
+          - name: id
+            description: Unique transaction identifier
+          - name: date
+            description: Transaction timestamp
+          - name: client_id
+            description: Foreign key to users_data
+          - name: card_id
+            description: Foreign key to cards_data
+          - name: amount
+            description: Transaction amount (raw string with $)
+          - name: use_chip
+            description: Transaction method (Swipe, Chip, Online)
+          - name: merchant_id
+            description: Unique merchant identifier
+          - name: merchant_city
+            description: City of merchant
+          - name: merchant_state
+            description: State of merchant
+          - name: zip
+            description: ZIP code of merchant
+          - name: mcc
+            description: Merchant Category Code
+          - name: errors
+            description: Transaction errors if any
+
+      - name: mcc_codes
+        description: Merchant Category Code reference table
+        columns:
+          - name: mcc_code
+            description: Merchant Category Code
+          - name: description
+            description: Description of merchant category
+
+      - name: train_fraud_labels
+        description: Fraud labels for transactions (Yes/No)
+        columns:
+          - name: transaction_id
+            description: Foreign key to transactions_data
+          - name: is_fraud
+            description: Fraud label (Yes/No)
