@@ -1,0 +1,313 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------------------
+  # stg_transactions
+  # ---------------------------------------------------------------------------
+  - name: stg_transactions
+    description: >
+      Cleaned and typed financial transaction records. One row per transaction.
+      Amounts are cast to numeric, timestamps parsed, and error flags derived.
+    columns:
+      - name: transaction_id
+        description: Unique identifier for each transaction (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: transaction_at
+        description: Full timestamp of the transaction (parsed from raw DATE string).
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: Calendar date of the transaction (derived from transaction_at).
+        tests:
+          - not_null
+
+      - name: client_id
+        description: Foreign key referencing the client who made the transaction.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_users')
+              field: client_id
+
+      - name: card_id
+        description: Foreign key referencing the card used in the transaction.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_cards')
+              field: card_id
+
+      - name: amount
+        description: Transaction amount as a signed numeric value (negatives = debits).
+        tests:
+          - not_null
+
+      - name: transaction_direction
+        description: Derived direction — 'debit' for negative amounts, 'credit' for positive.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['credit', 'debit']
+
+      - name: transaction_method
+        description: How the transaction was made (Swipe, Chip, or Online).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Swipe Transaction', 'Chip Transaction', 'Online Transaction']
+
+      - name: merchant_id
+        description: Unique identifier for the merchant.
+        tests:
+          - not_null
+
+      - name: merchant_city
+        description: City where the merchant is located.
+
+      - name: merchant_state
+        description: State where the merchant is located.
+
+      - name: merchant_zip
+        description: ZIP code of the merchant (NULL if blank in source).
+
+      - name: mcc
+        description: Merchant Category Code — foreign key to stg_merchants.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_merchants')
+              field: mcc
+
+      - name: errors
+        description: Transaction error string, NULL if no error occurred.
+
+      - name: has_error
+        description: Boolean flag — true when an error was present on the transaction.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  # ---------------------------------------------------------------------------
+  # stg_users
+  # ---------------------------------------------------------------------------
+  - name: stg_users
+    description: >
+      Cleaned customer demographic and financial profile records.
+      One row per client. Income and debt fields are cast from raw dollar strings.
+    columns:
+      - name: client_id
+        description: Unique identifier for the client (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: current_age
+        description: Current age of the client in years.
+        tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              expression: ">= 18"
+
+      - name: retirement_age
+        description: Expected retirement age of the client.
+        tests:
+          - not_null
+
+      - name: birth_year
+        description: Year the client was born.
+        tests:
+          - not_null
+
+      - name: birth_month
+        description: Month the client was born (1–12).
+        tests:
+          - not_null
+          - accepted_values:
+              values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+
+      - name: gender
+        description: Gender of the client.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Female', 'Male']
+
+      - name: address
+        description: Street address of the client.
+
+      - name: latitude
+        description: Geographic latitude of the client's address.
+        tests:
+          - not_null
+
+      - name: longitude
+        description: Geographic longitude of the client's address.
+        tests:
+          - not_null
+
+      - name: per_capita_income
+        description: Per capita income in USD (stripped of $ sign and cast to numeric).
+        tests:
+          - not_null
+
+      - name: yearly_income
+        description: Yearly income in USD (stripped of $ sign and cast to numeric).
+        tests:
+          - not_null
+
+      - name: total_debt
+        description: Total debt in USD (stripped of $ sign and cast to numeric).
+        tests:
+          - not_null
+
+      - name: credit_score
+        description: Credit score of the client.
+        tests:
+          - not_null
+          - dbt_utils.expression_is_true:
+              expression: "between 300 and 850"
+
+      - name: num_credit_cards
+        description: Number of credit cards held by the client.
+        tests:
+          - not_null
+
+  # ---------------------------------------------------------------------------
+  # stg_cards
+  # ---------------------------------------------------------------------------
+  - name: stg_cards
+    description: >
+      Cleaned card records linked to clients. One row per card.
+      Date fields parsed from MM/YYYY format; boolean flags derived from YES/NO strings.
+    columns:
+      - name: card_id
+        description: Unique identifier for the card (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: client_id
+        description: Foreign key referencing the card owner.
+        tests:
+          - not_null
+          - relationships:
+              to: ref('stg_users')
+              field: client_id
+
+      - name: card_brand
+        description: Brand of the card (Visa, Mastercard, Amex, Discover).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Visa', 'Mastercard', 'Amex', 'Discover']
+
+      - name: card_type
+        description: Type of the card (Debit, Credit, or Debit (Prepaid)).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Debit', 'Credit', 'Debit (Prepaid)']
+
+      - name: card_number
+        description: Masked card number.
+        tests:
+          - not_null
+
+      - name: expires_date
+        description: Card expiry date (parsed from MM/YYYY to DATE).
+        tests:
+          - not_null
+
+      - name: cvv
+        description: Card CVV security code.
+        tests:
+          - not_null
+
+      - name: has_chip
+        description: Boolean — true if the card has an EMV chip.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+      - name: num_cards_issued
+        description: Number of cards issued to the client.
+        tests:
+          - not_null
+
+      - name: credit_limit
+        description: Credit limit in USD (stripped of $ and cast to numeric).
+        tests:
+          - not_null
+
+      - name: acct_open_date
+        description: Date the account was opened (parsed from MM/YYYY to DATE).
+        tests:
+          - not_null
+
+      - name: year_pin_last_changed
+        description: Year the PIN was last changed.
+        tests:
+          - not_null
+
+      - name: is_on_dark_web
+        description: Boolean — true if the card number has appeared on the dark web.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  # ---------------------------------------------------------------------------
+  # stg_fraud_labels
+  # ---------------------------------------------------------------------------
+  - name: stg_fraud_labels
+    description: >
+      Fraud labels for transactions. One row per labeled transaction.
+      is_fraud is cast from YES/NO string to boolean; raw value preserved for audit.
+    columns:
+      - name: transaction_id
+        description: Unique transaction identifier (PK) — foreign key to stg_transactions.
+        tests:
+          - unique
+          - not_null
+          - relationships:
+              to: ref('stg_transactions')
+              field: transaction_id
+
+      - name: is_fraud_raw
+        description: Raw fraud label from source ('Yes' or 'No') — preserved for audit.
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['Yes', 'No']
+
+      - name: is_fraud
+        description: Boolean fraud flag — true if the transaction is fraudulent.
+        tests:
+          - not_null
+          - accepted_values:
+              values: [true, false]
+
+  # ---------------------------------------------------------------------------
+  # stg_merchants
+  # ---------------------------------------------------------------------------
+  - name: stg_merchants
+    description: >
+      Reference table of Merchant Category Codes (MCC) and their descriptions.
+      One row per MCC code.
+    columns:
+      - name: mcc
+        description: Merchant Category Code (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: mcc_description
+        description: Human-readable description of the merchant category.
+        tests:
+          - not_null
