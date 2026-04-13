@@ -1,0 +1,56 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------------------
+  # mart_monthly_revenue
+  # ---------------------------------------------------------------------------
+  - name: mart_monthly_revenue
+    description: >
+      Monthly revenue aggregated by merchant risk tier.
+      One row per calendar month and risk tier combination.
+      Risk tier is derived from MCC (Merchant Category Code) description
+      using keyword classification: high-risk categories include gambling,
+      crypto, and money services; medium-risk includes travel, fuel, and
+      electronics; all other categories default to low.
+    columns:
+      - name: revenue_month
+        description: >
+          First day of the calendar month (e.g. 2010-01-01 represents January 2010).
+          Derived from DATE_TRUNC('month', transaction_date).
+        tests:
+          - not_null
+
+      - name: merchant_risk_tier
+        description: >
+          Merchant risk classification derived from MCC description keywords.
+          'high' — gambling, crypto, money services, cash advance, adult content.
+          'medium' — travel, airlines, lodging, fuel, electronics, autos.
+          'low' — all other MCC categories (grocery, pharmacy, healthcare, etc.).
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['high', 'medium', 'low']
+
+      - name: total_revenue
+        description: >
+          Sum of all transaction amounts (signed numeric) for the month and tier.
+          Negative values indicate net debit activity within the tier.
+        tests:
+          - not_null
+
+      - name: transaction_count
+        description: Total number of transactions for the month and risk tier.
+        tests:
+          - not_null
+
+      - name: unique_merchants
+        description: >
+          Count of distinct merchant IDs observed in the month for the risk tier.
+        tests:
+          - not_null
+
+      - name: avg_transaction_value
+        description: >
+          Average transaction amount for the month and risk tier, rounded to 2 decimal places.
+        tests:
+          - not_null
