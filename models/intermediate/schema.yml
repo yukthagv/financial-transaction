@@ -1,0 +1,233 @@
+version: 2
+
+models:
+  # ---------------------------------------------------------------------------
+  # int_transaction_fraud_signals
+  # ---------------------------------------------------------------------------
+  - name: int_transaction_fraud_signals
+    description: >
+      Enriched transaction records with fraud labels and computed risk signals.
+      One row per transaction. Joins stg_transactions (including created_at,
+      ip_address, card_last_four) with stg_fraud_labels and computes behavioural
+      signals used by downstream fraud reporting models.
+    columns:
+      - name: transaction_id
+        description: Unique transaction identifier (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: created_at
+        description: Full timestamp of the transaction (from stg_transactions).
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: Calendar date of the transaction.
+        tests:
+          - not_null
+
+      - name: client_id
+        description: Foreign key to the client who made the transaction.
+        tests:
+          - not_null
+
+      - name: card_id
+        description: Foreign key to the card used in the transaction.
+        tests:
+          - not_null
+
+      - name: card_last_four
+        description: Last four digits of the card number used.
+
+      - name: ip_address
+        description: IP address associated with the transaction.
+
+      - name: amount
+        description: Signed transaction amount (negatives = debits).
+        tests:
+          - not_null
+
+      - name: transaction_direction
+        description: "'debit' or 'credit' based on amount sign."
+        tests:
+          - not_null
+
+      - name: merchant_id
+        description: Merchant identifier.
+        tests:
+          - not_null
+
+      - name: has_error
+        description: True if the transaction had an error code.
+        tests:
+          - not_null
+
+      - name: is_late_night
+        description: True if the transaction occurred between 00:00 and 04:59.
+        tests:
+          - not_null
+
+      - name: hours_since_prev_txn
+        description: >
+          Hours elapsed since the previous transaction on the same card.
+          -1 when no prior transaction exists for that card.
+        tests:
+          - not_null
+
+      - name: ip_daily_txn_count
+        description: Number of transactions from the same IP on the same calendar day.
+        tests:
+          - not_null
+
+      - name: is_high_frequency_ip
+        description: True if ip_daily_txn_count >= 3.
+        tests:
+          - not_null
+
+      - name: is_fraud
+        description: Ground-truth fraud label from stg_fraud_labels (false when unlabelled).
+        tests:
+          - not_null
+
+  # ---------------------------------------------------------------------------
+  # int_user_transaction_summary
+  # ---------------------------------------------------------------------------
+  - name: int_user_transaction_summary
+    description: >
+      Monthly per-user transaction aggregates enriched with customer demographics.
+      One row per client_id + txn_month combination. Uses created_at for recency
+      signals and card_last_four to surface the most recently used card each month.
+    columns:
+      - name: client_id
+        description: Customer identifier.
+        tests:
+          - not_null
+
+      - name: txn_month
+        description: First day of the calendar month (date_trunc result).
+        tests:
+          - not_null
+
+      - name: txn_count
+        description: Total transactions the customer made in the month.
+        tests:
+          - not_null
+
+      - name: total_spend
+        description: Net sum of all transaction amounts in the month.
+        tests:
+          - not_null
+
+      - name: total_debits
+        description: Sum of absolute debit amounts in the month.
+
+      - name: total_credits
+        description: Sum of credit amounts in the month.
+
+      - name: distinct_cards_used
+        description: Number of distinct card_ids used in the month.
+
+      - name: distinct_merchants
+        description: Number of distinct merchant_ids transacted with in the month.
+
+      - name: error_txn_count
+        description: Number of transactions with has_error = true.
+
+      - name: last_txn_at
+        description: Timestamp of the customer's most recent transaction in the month.
+        tests:
+          - not_null
+
+      - name: last_card_last_four
+        description: Last four digits of the card used on the customer's final transaction of the month.
+
+      - name: current_age
+        description: Customer's current age (from stg_users).
+
+      - name: gender
+        description: Customer's gender (from stg_users).
+
+      - name: yearly_income
+        description: Customer's yearly income in USD (from stg_users).
+
+      - name: credit_score
+        description: Customer's credit score (from stg_users).
+
+      - name: num_credit_cards
+        description: Number of credit cards held by the customer (from stg_users).
+
+  # ---------------------------------------------------------------------------
+  # int_card_spend_profile
+  # ---------------------------------------------------------------------------
+  - name: int_card_spend_profile
+    description: >
+      Monthly per-card spend and velocity profile. One row per card_id + spend_month.
+      Directly references created_at and card_last_four from stg_transactions for
+      velocity calculations and display purposes.
+    columns:
+      - name: card_id
+        description: Card identifier (composite PK with spend_month).
+        tests:
+          - not_null
+
+      - name: card_last_four
+        description: Last four digits of the card (from stg_transactions).
+
+      - name: spend_month
+        description: First day of the calendar month.
+        tests:
+          - not_null
+
+      - name: card_brand
+        description: Card brand from stg_cards (Visa, Mastercard, etc.).
+
+      - name: card_type
+        description: Card type from stg_cards (Debit, Credit, etc.).
+
+      - name: credit_limit
+        description: Credit limit in USD from stg_cards.
+
+      - name: has_chip
+        description: Boolean — card has an EMV chip.
+
+      - name: is_on_dark_web
+        description: Boolean — card number found on the dark web.
+
+      - name: txn_count
+        description: Total transactions on this card in the month.
+        tests:
+          - not_null
+
+      - name: net_spend
+        description: Net signed spend on the card in the month.
+
+      - name: total_debits
+        description: Total absolute debit amount.
+
+      - name: total_credits
+        description: Total credit amount.
+
+      - name: distinct_merchants
+        description: Number of distinct merchants used with the card.
+
+      - name: distinct_cities
+        description: Number of distinct merchant cities.
+
+      - name: error_count
+        description: Number of transactions with errors.
+
+      - name: first_txn_at
+        description: Timestamp of the first transaction in the month (from created_at).
+
+      - name: last_txn_at
+        description: Timestamp of the last transaction in the month (from created_at).
+
+      - name: avg_hours_between_txns
+        description: Average hours between consecutive transactions — velocity proxy.
+
+      - name: top_merchant_city
+        description: City with the highest transaction count for this card in the month.
+
+      - name: utilisation_pct
+        description: Net spend as a percentage of credit limit.

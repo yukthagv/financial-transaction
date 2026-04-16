@@ -15,13 +15,13 @@ models:
           - unique
           - not_null
 
-      - name: transaction_at
+      - name: created_at
         description: Full timestamp of the transaction (parsed from raw DATE string).
         tests:
           - not_null
 
       - name: transaction_date
-        description: Calendar date of the transaction (derived from transaction_at).
+        description: Calendar date of the transaction (derived from created_at).
         tests:
           - not_null
 
@@ -40,6 +40,12 @@ models:
           - relationships:
               to: ref('stg_cards')
               field: card_id
+
+      - name: card_last_four
+        description: Last four digits of the card number used in the transaction.
+
+      - name: ip_address
+        description: IP address from which the transaction was initiated.
 
       - name: amount
         description: Transaction amount as a signed numeric value (negatives = debits).

@@ -2,6 +2,266 @@ version: 2
 
 models:
   # ---------------------------------------------------------------------------
+  # mart_fraud_summary
+  # ---------------------------------------------------------------------------
+  - name: mart_fraud_summary
+    description: >
+      Daily fraud signal summary for operational monitoring dashboards.
+      One row per transaction_date. Aggregates fraud rates, high-frequency IP
+      activity, and late-night transaction patterns from int_transaction_fraud_signals,
+      which in turn relies on created_at, ip_address, and card_last_four from
+      stg_transactions.
+    columns:
+      - name: transaction_date
+        description: Calendar date of the summarised transactions.
+        tests:
+          - unique
+          - not_null
+
+      - name: total_transactions
+        description: Total number of transactions on the day.
+        tests:
+          - not_null
+
+      - name: fraud_count
+        description: Number of confirmed fraud transactions on the day.
+        tests:
+          - not_null
+
+      - name: fraud_rate_pct
+        description: Fraud transactions as a percentage of total transactions.
+
+      - name: high_freq_ip_txn_count
+        description: Transactions from IPs with 3 or more same-day transactions.
+
+      - name: high_freq_ip_rate_pct
+        description: High-frequency IP transactions as a percentage of total.
+
+      - name: late_night_txn_count
+        description: Transactions occurring between 00:00 and 04:59.
+
+      - name: late_night_rate_pct
+        description: Late-night transactions as a percentage of total.
+
+      - name: fraud_and_late_night_count
+        description: Transactions that are both fraudulent and late-night.
+
+      - name: fraud_and_high_freq_ip_count
+        description: Transactions that are both fraudulent and from a high-frequency IP.
+
+      - name: fraud_with_error_count
+        description: Fraudulent transactions that also carried an error code.
+
+      - name: distinct_ips
+        description: Number of distinct IP addresses seen on the day.
+
+      - name: distinct_clients
+        description: Number of distinct client IDs transacting on the day.
+
+      - name: first_fraud_at
+        description: Timestamp of the earliest confirmed fraud transaction on the day.
+
+      - name: last_fraud_at
+        description: Timestamp of the latest confirmed fraud transaction on the day.
+
+  # ---------------------------------------------------------------------------
+  # mart_customer_360
+  # ---------------------------------------------------------------------------
+  - name: mart_customer_360
+    description: >
+      Customer-level 360 view combining lifetime, recent 3-month, and fraud metrics.
+      One row per client. Surfaces last_card_last_four (from int_user_transaction_summary)
+      and fraud signals from int_transaction_fraud_signals, both of which depend on
+      created_at and card_last_four in stg_transactions.
+    columns:
+      - name: client_id
+        description: Unique customer identifier (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: current_age
+        description: Customer's current age in years.
+
+      - name: gender
+        description: Customer's gender.
+
+      - name: yearly_income
+        description: Customer's yearly income in USD.
+
+      - name: credit_score
+        description: Customer's credit score.
+
+      - name: num_credit_cards
+        description: Number of credit cards held by the customer.
+
+      - name: lifetime_txn_count
+        description: Total number of transactions across all time.
+        tests:
+          - not_null
+
+      - name: lifetime_spend
+        description: Net sum of all transaction amounts across all time.
+
+      - name: lifetime_error_count
+        description: Total transactions with an error across all time.
+
+      - name: latest_txn_at
+        description: Timestamp of the customer's most recent transaction.
+
+      - name: first_txn_month
+        description: First calendar month the customer was active.
+
+      - name: active_months
+        description: Number of distinct months the customer had at least one transaction.
+
+      - name: days_since_last_txn
+        description: Days elapsed between the customer's last transaction and today.
+
+      - name: recent_3m_txn_count
+        description: Transaction count in the most recent 3 completed months.
+
+      - name: recent_3m_spend
+        description: Net spend in the most recent 3 completed months.
+
+      - name: recent_3m_debits
+        description: Total debit amount in the most recent 3 completed months.
+
+      - name: recent_3m_credits
+        description: Total credit amount in the most recent 3 completed months.
+
+      - name: recent_card_last_four
+        description: Last four digits of the most recently used card in the past 3 months.
+
+      - name: confirmed_fraud_count
+        description: Number of confirmed fraud transactions for the customer.
+
+      - name: late_night_count
+        description: Number of late-night (00:00–04:59) transactions for the customer.
+
+      - name: fraud_rate_pct
+        description: Confirmed fraud transactions as a percentage of lifetime total.
+
+  # ---------------------------------------------------------------------------
+  # mart_transaction_detail
+  # ---------------------------------------------------------------------------
+  - name: mart_transaction_detail
+    description: >
+      Flat denormalised transaction table for BI and self-service analytics.
+      One row per transaction. Directly joins stg_transactions and surfaces
+      created_at, card_last_four, and ip_address alongside all dimension
+      attributes. Primary source for transaction-level reporting dashboards.
+    columns:
+      - name: transaction_id
+        description: Unique transaction identifier (PK).
+        tests:
+          - unique
+          - not_null
+
+      - name: created_at
+        description: Full transaction timestamp (direct from stg_transactions).
+        tests:
+          - not_null
+
+      - name: transaction_date
+        description: Calendar date of the transaction.
+        tests:
+          - not_null
+
+      - name: txn_year
+        description: Year extracted from transaction_date.
+
+      - name: txn_month_num
+        description: Month number (1–12) extracted from transaction_date.
+
+      - name: txn_day_of_week
+        description: Day of week (0 = Sunday, 6 = Saturday).
+
+      - name: txn_hour
+        description: Hour of day (0–23) extracted from created_at.
+
+      - name: client_id
+        description: Customer identifier.
+        tests:
+          - not_null
+
+      - name: current_age
+        description: Customer age (from stg_users).
+
+      - name: gender
+        description: Customer gender.
+
+      - name: yearly_income
+        description: Customer yearly income.
+
+      - name: credit_score
+        description: Customer credit score.
+
+      - name: card_id
+        description: Card used in the transaction.
+        tests:
+          - not_null
+
+      - name: card_last_four
+        description: Last four digits of the card (direct from stg_transactions).
+
+      - name: card_brand
+        description: Card brand (from stg_cards).
+
+      - name: card_type
+        description: Card type (from stg_cards).
+
+      - name: credit_limit
+        description: Card credit limit.
+
+      - name: has_chip
+        description: Boolean — card has EMV chip.
+
+      - name: is_on_dark_web
+        description: Boolean — card found on dark web.
+
+      - name: ip_address
+        description: IP address of the transaction (direct from stg_transactions).
+
+      - name: amount
+        description: Signed transaction amount.
+        tests:
+          - not_null
+
+      - name: transaction_direction
+        description: "'debit' or 'credit'."
+
+      - name: transaction_method
+        description: Swipe / Chip / Online.
+
+      - name: errors
+        description: Error string if present.
+
+      - name: has_error
+        description: Boolean error flag.
+
+      - name: merchant_id
+        description: Merchant identifier.
+
+      - name: merchant_city
+        description: Merchant city.
+
+      - name: merchant_state
+        description: Merchant state.
+
+      - name: merchant_zip
+        description: Merchant ZIP.
+
+      - name: mcc
+        description: Merchant Category Code.
+
+      - name: mcc_description
+        description: MCC description from stg_merchants.
+
+      - name: is_fraud
+        description: Fraud label (false when not present in stg_fraud_labels).
+
+  # ---------------------------------------------------------------------------
   # mart_monthly_revenue
   # ---------------------------------------------------------------------------
   - name: mart_monthly_revenue
