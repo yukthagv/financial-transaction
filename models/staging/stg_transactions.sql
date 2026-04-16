@@ -5,12 +5,10 @@ with source as (
 renamed as (
     select
         ID::integer                                         as transaction_id,
-        try_to_timestamp(DATE, 'YYYY-MM-DD HH24:MI:SS')    as created_at,
+        try_to_timestamp(DATE, 'YYYY-MM-DD HH24:MI:SS')    as transaction_at,
         date(try_to_timestamp(DATE, 'YYYY-MM-DD HH24:MI:SS')) as transaction_date,
         CLIENT_ID::integer                                  as client_id,
         CARD_ID::integer                                    as card_id,
-        right(trim(CARD_NUMBER::varchar), 4)               as card_last_four,
-        IP_ADDRESS                                          as ip_address,
         replace(AMOUNT, '$', '')::numeric(18, 2)           as amount,
         case
             when replace(AMOUNT, '$', '')::numeric(18, 2) < 0 then 'debit'
