@@ -7,9 +7,9 @@ models:
   - name: mart_fraud_summary
     description: >
       Daily fraud signal summary for operational monitoring dashboards.
-      One row per transaction_date. Aggregates fraud rates, high-frequency IP
-      activity, and late-night transaction patterns from int_transaction_fraud_signals,
-      which in turn relies on created_at, ip_address, and card_last_four from
+      One row per transaction_date. Aggregates fraud rates and late-night transaction
+      patterns from int_transaction_fraud_signals. Note: high-frequency IP signals
+      and distinct IP counts were removed following the drop of ip_address from
       stg_transactions.
     columns:
       - name: transaction_date
@@ -31,12 +31,6 @@ models:
       - name: fraud_rate_pct
         description: Fraud transactions as a percentage of total transactions.
 
-      - name: high_freq_ip_txn_count
-        description: Transactions from IPs with 3 or more same-day transactions.
-
-      - name: high_freq_ip_rate_pct
-        description: High-frequency IP transactions as a percentage of total.
-
       - name: late_night_txn_count
         description: Transactions occurring between 00:00 and 04:59.
 
@@ -46,14 +40,8 @@ models:
       - name: fraud_and_late_night_count
         description: Transactions that are both fraudulent and late-night.
 
-      - name: fraud_and_high_freq_ip_count
-        description: Transactions that are both fraudulent and from a high-frequency IP.
-
       - name: fraud_with_error_count
         description: Fraudulent transactions that also carried an error code.
-
-      - name: distinct_ips
-        description: Number of distinct IP addresses seen on the day.
 
       - name: distinct_clients
         description: Number of distinct client IDs transacting on the day.
@@ -70,9 +58,9 @@ models:
   - name: mart_customer_360
     description: >
       Customer-level 360 view combining lifetime, recent 3-month, and fraud metrics.
-      One row per client. Surfaces last_card_last_four (from int_user_transaction_summary)
-      and fraud signals from int_transaction_fraud_signals, both of which depend on
-      created_at and card_last_four in stg_transactions.
+      One row per client. Pulls fraud signals from int_transaction_fraud_signals and
+      monthly aggregates from int_user_transaction_summary. Note: recent_card_last_four
+      was removed following the drop of card_last_four from stg_transactions.
     columns:
       - name: client_id
         description: Unique customer identifier (PK).
@@ -130,9 +118,6 @@ models:
       - name: recent_3m_credits
         description: Total credit amount in the most recent 3 completed months.
 
-      - name: recent_card_last_four
-        description: Last four digits of the most recently used card in the past 3 months.
-
       - name: confirmed_fraud_count
         description: Number of confirmed fraud transactions for the customer.
 
@@ -149,8 +134,8 @@ models:
     description: >
       Flat denormalised transaction table for BI and self-service analytics.
       One row per transaction. Directly joins stg_transactions and surfaces
-      created_at, card_last_four, and ip_address alongside all dimension
-      attributes. Primary source for transaction-level reporting dashboards.
+      transaction_at alongside all dimension attributes. Primary source for
+      transaction-level reporting dashboards.
     columns:
       - name: transaction_id
         description: Unique transaction identifier (PK).
@@ -158,7 +143,7 @@ models:
           - unique
           - not_null
 
-      - name: created_at
+      - name: transaction_at
         description: Full transaction timestamp (direct from stg_transactions).
         tests:
           - not_null
@@ -178,7 +163,7 @@ models:
         description: Day of week (0 = Sunday, 6 = Saturday).
 
       - name: txn_hour
-        description: Hour of day (0–23) extracted from created_at.
+        description: Hour of day (0–23) extracted from transaction_at.
 
       - name: client_id
         description: Customer identifier.
@@ -202,9 +187,6 @@ models:
         tests:
           - not_null
 
-      - name: card_last_four
-        description: Last four digits of the card (direct from stg_transactions).
-
       - name: card_brand
         description: Card brand (from stg_cards).
 
@@ -219,9 +201,6 @@ models:
 
       - name: is_on_dark_web
         description: Boolean — card found on dark web.
-
-      - name: ip_address
-        description: IP address of the transaction (direct from stg_transactions).
 
       - name: amount
         description: Signed transaction amount.

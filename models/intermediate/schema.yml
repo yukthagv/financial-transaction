@@ -7,9 +7,10 @@ models:
   - name: int_transaction_fraud_signals
     description: >
       Enriched transaction records with fraud labels and computed risk signals.
-      One row per transaction. Joins stg_transactions (including created_at,
-      ip_address, card_last_four) with stg_fraud_labels and computes behavioural
-      signals used by downstream fraud reporting models.
+      One row per transaction. Joins stg_transactions (including transaction_at)
+      with stg_fraud_labels and computes behavioural signals used by downstream
+      fraud reporting models. Note: ip_address and card_last_four signals were
+      removed following the drop of those columns from stg_transactions.
     columns:
       - name: transaction_id
         description: Unique transaction identifier (PK).
@@ -17,7 +18,7 @@ models:
           - unique
           - not_null
 
-      - name: created_at
+      - name: transaction_at
         description: Full timestamp of the transaction (from stg_transactions).
         tests:
           - not_null
@@ -36,12 +37,6 @@ models:
         description: Foreign key to the card used in the transaction.
         tests:
           - not_null
-
-      - name: card_last_four
-        description: Last four digits of the card number used.
-
-      - name: ip_address
-        description: IP address associated with the transaction.
 
       - name: amount
         description: Signed transaction amount (negatives = debits).
@@ -75,16 +70,6 @@ models:
         tests:
           - not_null
 
-      - name: ip_daily_txn_count
-        description: Number of transactions from the same IP on the same calendar day.
-        tests:
-          - not_null
-
-      - name: is_high_frequency_ip
-        description: True if ip_daily_txn_count >= 3.
-        tests:
-          - not_null
-
       - name: is_fraud
         description: Ground-truth fraud label from stg_fraud_labels (false when unlabelled).
         tests:
@@ -96,8 +81,8 @@ models:
   - name: int_user_transaction_summary
     description: >
       Monthly per-user transaction aggregates enriched with customer demographics.
-      One row per client_id + txn_month combination. Uses created_at for recency
-      signals and card_last_four to surface the most recently used card each month.
+      One row per client_id + txn_month combination. Uses transaction_at for recency
+      signals.
     columns:
       - name: client_id
         description: Customer identifier.
@@ -139,9 +124,6 @@ models:
         tests:
           - not_null
 
-      - name: last_card_last_four
-        description: Last four digits of the card used on the customer's final transaction of the month.
-
       - name: current_age
         description: Customer's current age (from stg_users).
 
@@ -163,16 +145,12 @@ models:
   - name: int_card_spend_profile
     description: >
       Monthly per-card spend and velocity profile. One row per card_id + spend_month.
-      Directly references created_at and card_last_four from stg_transactions for
-      velocity calculations and display purposes.
+      Uses transaction_at from stg_transactions for velocity calculations.
     columns:
       - name: card_id
         description: Card identifier (composite PK with spend_month).
         tests:
           - not_null
-
-      - name: card_last_four
-        description: Last four digits of the card (from stg_transactions).
 
       - name: spend_month
         description: First day of the calendar month.
@@ -218,10 +196,10 @@ models:
         description: Number of transactions with errors.
 
       - name: first_txn_at
-        description: Timestamp of the first transaction in the month (from created_at).
+        description: Timestamp of the first transaction in the month (from transaction_at).
 
       - name: last_txn_at
-        description: Timestamp of the last transaction in the month (from created_at).
+        description: Timestamp of the last transaction in the month (from transaction_at).
 
       - name: avg_hours_between_txns
         description: Average hours between consecutive transactions — velocity proxy.

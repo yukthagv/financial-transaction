@@ -11,16 +11,15 @@
 
   Provides a single row per customer with:
     - lifetime and recent spend / transaction counts
-    - most recently used card's last four digits
     - recency: days since last transaction
     - risk indicators: error rate, late-night share (via fraud signals)
     - demographic context from stg_users
 
   Upstream models:
     - int_user_transaction_summary  : monthly per-user aggregates,
-                                      includes last_card_last_four, last_txn_at
+                                      includes last_txn_at
     - int_transaction_fraud_signals : fraud signal enrichment per transaction,
-                                      includes card_last_four, created_at, is_fraud
+                                      includes transaction_at, is_fraud
 */
 
 with user_monthly as (
@@ -36,7 +35,6 @@ with user_monthly as (
         distinct_merchants,
         error_txn_count,
         last_txn_at,
-        last_card_last_four,
         current_age,
         gender,
         yearly_income,
@@ -54,7 +52,7 @@ fraud_signals as (
         transaction_date,
         is_fraud,
         is_late_night,
-        created_at
+        transaction_at
 
     from {{ ref('int_transaction_fraud_signals') }}
 
@@ -85,8 +83,7 @@ recent_3m as (
         sum(txn_count)                                      as recent_3m_txn_count,
         sum(total_spend)                                    as recent_3m_spend,
         sum(total_debits)                                   as recent_3m_debits,
-        sum(total_credits)                                  as recent_3m_credits,
-        max(last_card_last_four)                            as recent_card_last_four
+        sum(total_credits)                                  as recent_3m_credits
 
     from user_monthly
     where txn_month >= date_trunc('month', current_date) - interval '3 months'
@@ -134,7 +131,6 @@ final as (
         r.recent_3m_spend,
         r.recent_3m_debits,
         r.recent_3m_credits,
-        r.recent_card_last_four,
 
         -- Fraud / risk indicators
         cfa.confirmed_fraud_count,
@@ -151,11 +147,11 @@ final as (
     left join customer_fraud_agg as cfa
         on l.client_id = cfa.client_id
     left join (
-        select distinct on (client_id)
+        select
             client_id, current_age, gender, yearly_income,
             credit_score, num_credit_cards
         from user_monthly
-        order by client_id, txn_month desc
+        qualify row_number() over (partition by client_id order by txn_month desc) = 1
     ) as um
         on l.client_id = um.client_id
 

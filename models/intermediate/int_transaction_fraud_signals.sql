@@ -12,12 +12,13 @@
 
   Signals computed:
     - is_late_night      : transaction occurred between 00:00 and 05:00
-    - is_repeat_ip       : same ip_address appears on 3+ transactions
-                           within a 24-hour window (self-join approximation)
     - hours_since_prev   : hours elapsed since the same card's last transaction
 
+  Note: is_high_frequency_ip and ip_daily_txn_count signals have been
+  removed following the drop of ip_address from stg_transactions.
+
   Upstream models:
-    - stg_transactions   : transaction records including created_at, ip_address, card_last_four
+    - stg_transactions   : transaction records including transaction_at
     - stg_fraud_labels   : ground-truth fraud flags per transaction_id
 */
 
@@ -25,12 +26,10 @@ with transactions as (
 
     select
         transaction_id,
-        created_at,
+        transaction_at,
         transaction_date,
         client_id,
         card_id,
-        card_last_four,
-        ip_address,
         amount,
         transaction_direction,
         merchant_id,
@@ -56,7 +55,7 @@ with_time_signals as (
     select
         t.*,
         case
-            when extract(hour from t.created_at) between 0 and 4 then true
+            when extract(hour from t.transaction_at) between 0 and 4 then true
             else false
         end                                                     as is_late_night,
 
@@ -64,11 +63,11 @@ with_time_signals as (
         coalesce(
             datediff(
                 'hour',
-                lag(t.created_at) over (
+                lag(t.transaction_at) over (
                     partition by t.card_id
-                    order by t.created_at
+                    order by t.transaction_at
                 ),
-                t.created_at
+                t.transaction_at
             ),
             -1
         )                                                       as hours_since_prev_txn
@@ -77,47 +76,24 @@ with_time_signals as (
 
 ),
 
--- Count how many times each ip_address appears on the same calendar day
-ip_daily_counts as (
-
-    select
-        ip_address,
-        transaction_date,
-        count(transaction_id)                                   as ip_daily_txn_count
-
-    from transactions
-    group by ip_address, transaction_date
-
-),
-
 -- Join everything together
 final as (
 
     select
         t.transaction_id,
-        t.created_at,
+        t.transaction_at,
         t.transaction_date,
         t.client_id,
         t.card_id,
-        t.card_last_four,
-        t.ip_address,
         t.amount,
         t.transaction_direction,
         t.merchant_id,
         t.has_error,
         t.is_late_night,
         t.hours_since_prev_txn,
-        ipc.ip_daily_txn_count,
-        case
-            when ipc.ip_daily_txn_count >= 3 then true
-            else false
-        end                                                     as is_high_frequency_ip,
         coalesce(fl.is_fraud, false)                            as is_fraud
 
     from with_time_signals as t
-    left join ip_daily_counts as ipc
-        on  t.ip_address      = ipc.ip_address
-        and t.transaction_date = ipc.transaction_date
     left join fraud_labels as fl
         on t.transaction_id = fl.transaction_id
 

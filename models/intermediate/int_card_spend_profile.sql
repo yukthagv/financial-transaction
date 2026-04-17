@@ -12,12 +12,11 @@
 
   Captures:
     - monthly spend and debit/credit breakdown per card
-    - last four digits of the card for display in dashboards
     - velocity signals: transactions per day, average gap between transactions
     - most active merchant city per card per month
 
   Upstream models:
-    - stg_transactions : transaction records including created_at, card_last_four
+    - stg_transactions : transaction records including transaction_at
     - stg_cards        : card metadata (brand, type, credit_limit)
 */
 
@@ -25,10 +24,9 @@ with transactions as (
 
     select
         transaction_id,
-        created_at,
+        transaction_at,
         transaction_date,
         card_id,
-        card_last_four,
         client_id,
         amount,
         transaction_direction,
@@ -61,7 +59,6 @@ monthly_card_agg as (
 
     select
         card_id,
-        card_last_four,
         date_trunc('month', transaction_date)::date     as spend_month,
         count(transaction_id)                           as txn_count,
         sum(amount)                                     as net_spend,
@@ -72,17 +69,17 @@ monthly_card_agg as (
         count(distinct merchant_id)                     as distinct_merchants,
         count(distinct merchant_city)                   as distinct_cities,
         sum(case when has_error then 1 else 0 end)      as error_count,
-        min(created_at)                                 as first_txn_at,
-        max(created_at)                                 as last_txn_at,
+        min(transaction_at)                             as first_txn_at,
+        max(transaction_at)                             as last_txn_at,
         -- Average hours between consecutive transactions (velocity proxy)
         datediff(
             'hour',
-            min(created_at),
-            max(created_at)
+            min(transaction_at),
+            max(transaction_at)
         ) / nullif(count(transaction_id) - 1, 0)       as avg_hours_between_txns
 
     from transactions
-    group by card_id, card_last_four, date_trunc('month', transaction_date)::date
+    group by card_id, date_trunc('month', transaction_date)::date
 
 ),
 
@@ -108,7 +105,6 @@ final as (
 
     select
         ma.card_id,
-        ma.card_last_four,
         ma.spend_month,
         c.card_brand,
         c.card_type,

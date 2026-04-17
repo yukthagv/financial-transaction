@@ -14,11 +14,6 @@
   Joins stg_transactions directly to all dimension tables and the fraud
   label, producing one row per transaction with all relevant context.
 
-  Key fields sourced directly from stg_transactions:
-    - created_at       : used for time-based filtering in dashboards
-    - card_last_four   : displayed in transaction detail views
-    - ip_address       : used by fraud investigation workflows
-
   Upstream models:
     - stg_transactions   : core transaction records
     - stg_users          : customer demographics
@@ -31,12 +26,10 @@ with transactions as (
 
     select
         transaction_id,
-        created_at,
+        transaction_at,
         transaction_date,
         client_id,
         card_id,
-        card_last_four,
-        ip_address,
         amount,
         transaction_direction,
         transaction_method,
@@ -104,12 +97,12 @@ final as (
     select
         -- Transaction identifiers
         t.transaction_id,
-        t.created_at,
+        t.transaction_at,
         t.transaction_date,
         extract(year  from t.transaction_date)          as txn_year,
         extract(month from t.transaction_date)          as txn_month_num,
         extract(dow   from t.transaction_date)          as txn_day_of_week,
-        extract(hour  from t.created_at)                as txn_hour,
+        extract(hour  from t.transaction_at)            as txn_hour,
 
         -- Customer
         t.client_id,
@@ -120,7 +113,6 @@ final as (
 
         -- Card
         t.card_id,
-        t.card_last_four,
         c.card_brand,
         c.card_type,
         c.credit_limit,
@@ -128,7 +120,6 @@ final as (
         c.is_on_dark_web,
 
         -- Transaction details
-        t.ip_address,
         t.amount,
         t.transaction_direction,
         t.transaction_method,
